@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园广播排程模拟器</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="header-left">
+            <h1>校园广播排程模拟器</h1>
+            <div class="header-stats" id="header-stats">
+                <span class="stat-item" id="stat-total">节目: 0</span>
+                <span class="stat-item" id="stat-playing">播放中: 0</span>
+                <span class="stat-item" id="stat-conflicts">冲突: 0</span>
+            </div>
+        </div>
+        <div class="sim-clock">
+            <div class="clock-display">
+                <span class="clock-label">模拟时间</span>
+                <span id="sim-time" class="clock-time">06:00:00</span>
+                <span class="clock-status" id="clock-status">已暂停</span>
+            </div>
+            <div class="clock-controls">
+                <button id="btn-pause" class="btn btn-sm btn-ctrl" onclick="pauseSim()" title="暂停">⏸</button>
+                <button id="btn-play" class="btn btn-sm btn-ctrl active" onclick="startSim()" title="开始">▶</button>
+                <div class="divider"></div>
+                <button onclick="advanceTime(1)" class="btn btn-sm" title="前进1分钟">+1m</button>
+                <button onclick="advanceTime(5)" class="btn btn-sm" title="前进5分钟">+5m</button>
+                <button onclick="advanceTime(15)" class="btn btn-sm" title="前进15分钟">+15m</button>
+                <button onclick="advanceTime(60)" class="btn btn-sm" title="前进1小时">+1h</button>
+                <div class="divider"></div>
+                <div class="speed-group">
+                    <label>倍速:</label>
+                    <button class="btn btn-sm speed-btn" data-speed="1" onclick="setSpeed(1)">x1</button>
+                    <button class="btn btn-sm speed-btn" data-speed="5" onclick="setSpeed(5)">x5</button>
+                    <button class="btn btn-sm speed-btn active" data-speed="10" onclick="setSpeed(10)">x10</button>
+                    <button class="btn btn-sm speed-btn" data-speed="30" onclick="setSpeed(30)">x30</button>
+                    <button class="btn btn-sm speed-btn" data-speed="60" onclick="setSpeed(60)">x60</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <nav class="tabs">
+        <button class="tab active" data-tab="timeline">播放时间轴</button>
+        <button class="tab" data-tab="programs">节目编排</button>
+        <button class="tab" data-tab="conflicts">冲突检测 <span class="tab-badge" id="conflict-badge" style="display:none">0</span></button>
+        <button class="tab" data-tab="logs">执行日志 <span class="tab-badge" id="log-badge" style="display:none">new</span></button>
+    </nav>
+
+    <!-- Timeline View -->
+    <section id="tab-timeline" class="tab-content active">
+        <div class="timeline-header">
+            <h2>全天播放时间轴 <small id="timeline-date"></small></h2>
+            <div class="timeline-legend">
+                <span class="legend-item"><i class="dot dot-completed"></i>已播放</span>
+                <span class="legend-item"><i class="dot dot-playing"></i>播放中</span>
+                <span class="legend-item"><i class="dot dot-pending"></i>待播放</span>
+                <span class="legend-item"><i class="dot dot-emergency"></i>紧急通知</span>
+            </div>
+        </div>
+        <div class="timeline-ruler" id="timeline-ruler"></div>
+        <div class="timeline-container" id="timeline-container"></div>
+        <div class="now-playing" id="now-playing" style="display:none">
+            <div class="now-playing-label">正在播放</div>
+            <div class="now-playing-info" id="now-playing-info"></div>
+            <div class="now-playing-progress" id="now-playing-progress"></div>
+        </div>
+        <h3 style="margin: 16px 0 8px">播放计划详情</h3>
+        <div class="schedule-list" id="schedule-list"></div>
+    </section>
+
+    <!-- Programs Panel -->
+    <section id="tab-programs" class="tab-content">
+        <div class="panel-split">
+            <div class="panel-left">
+                <h2>创建广播节目</h2>
+                <form id="program-form" onsubmit="createProgram(event)">
+                    <div class="form-group">
+                        <label>节目名称</label>
+                        <input type="text" id="prog-name" required placeholder="输入节目名称">
+                    </div>
+                    <div class="form-group">
+                        <label>节目类型</label>
+                        <select id="prog-type">
+                            <option value="音乐节目">音乐节目</option>
+                            <option value="新闻播报">新闻播报</option>
+                            <option value="校园通知">校园通知</option>
+                            <option value="英语角">英语角</option>
+                            <option value="文艺欣赏">文艺欣赏</option>
+                            <option value="体育时间">体育时间</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>时长（分钟）</label>
+                        <input type="number" id="prog-duration" min="1" max="120" value="15" required>
+                    </div>
+                    <div class="form-group">
+                        <label>优先级（1最高，10最低）</label>
+                        <input type="number" id="prog-priority" min="1" max="10" value="5" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">添加节目</button>
+                </form>
+
+                <div class="emergency-section">
+                    <h3>紧急插播</h3>
+                    <p class="emergency-hint">紧急通知将立即插入当前时间点，中断正在播放的节目，后续节目自动顺延。</p>
+                    <form id="emergency-form" onsubmit="insertEmergency(event)">
+                        <div class="form-group">
+                            <label>通知内容</label>
+                            <input type="text" id="emg-name" required placeholder="紧急通知标题">
+                        </div>
+                        <div class="form-group">
+                            <label>时长（分钟）</label>
+                            <input type="number" id="emg-duration" min="1" max="30" value="5">
+                        </div>
+                        <button type="submit" class="btn btn-danger btn-full">立即插播</button>
+                    </form>
+                </div>
+            </div>
+            <div class="panel-right">
+                <div class="panel-right-header">
+                    <h2>已有节目 (<span id="prog-count">0</span>)</h2>
+                    <div>
+                        <button onclick="loadDemo()" class="btn btn-sm btn-secondary">加载演示数据</button>
+                        <button onclick="resetAll()" class="btn btn-sm btn-warning">重置全部</button>
+                    </div>
+                </div>
+                <div id="program-list" class="program-list"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Conflicts View -->
+    <section id="tab-conflicts" class="tab-content">
+        <div class="conflicts-header">
+            <h2>冲突检测</h2>
+            <div class="conflict-summary" id="conflict-summary"></div>
+        </div>
+        <div id="conflicts-container"></div>
+    </section>
+
+    <!-- Logs View -->
+    <section id="tab-logs" class="tab-content">
+        <div class="logs-header">
+            <h2>执行日志</h2>
+            <div class="log-filters">
+                <button class="btn btn-sm log-filter active" data-filter="all" onclick="filterLogs('all')">全部</button>
+                <button class="btn btn-sm log-filter" data-filter="emergency" onclick="filterLogs('emergency')">紧急事件</button>
+                <button class="btn btn-sm log-filter" data-filter="play" onclick="filterLogs('play')">播放记录</button>
+                <button class="btn btn-sm log-filter" data-filter="reschedule" onclick="filterLogs('reschedule')">排程变更</button>
+            </div>
+        </div>
+        <div id="logs-container" class="logs-container"></div>
+    </section>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
